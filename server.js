@@ -6,7 +6,21 @@ const path = require('path');
 const app = express();
 
 // 允许网站域名和本地开发访问
-app.use(cors({ origin: ["https://haorui.xyz", "http://localhost:3000"] }));
+const ALLOWED_ORIGINS = [
+  "https://haorui.xyz",
+  "https://www.haorui.xyz",
+  "http://localhost:3000",
+  "http://localhost:5173"
+];
+app.use(cors({
+  origin(origin, cb) {
+    if (!origin) return cb(null, true);
+    if (ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    if (/^https:\/\/[a-z0-9-]+\.haorui\.xyz$/i.test(origin)) return cb(null, true);
+    if (/^https:\/\/personal-website[a-z0-9-]*\.vercel\.app$/i.test(origin)) return cb(null, true);
+    return cb(null, false);
+  }
+}));
 // 文档（PPT/PDF 等）经 base64 编码后体积增大约 1/3，放宽请求体上限
 app.use(express.json({ limit: "30mb" }));
 

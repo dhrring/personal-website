@@ -345,17 +345,17 @@
                 <path d="M12 3v12"/>
             </svg>
             <div class="drop-main">松开鼠标即可上传</div>
-            <div class="drop-sub">支持图片与 PDF / Word / PPT 等文档</div>
+            <div class="drop-sub">支持图片与 PDF / Word / PPT 等文档（单个文档 3MB 以内）</div>
         </div>
     </div>
 
     <script>
         const MAX_IMAGES = 9;
         const MAX_FILES = 9;
-        const MAX_DOC_SIZE = 20 * 1024 * 1024; // 单个文档 20MB
+        const MAX_DOC_SIZE = 3 * 1024 * 1024; // 单个文档 3MB（受 Vercel 4.5MB 请求体上限约束）
         const MAX_WIDTH = 1280;    // 图片压缩后最大宽度
         const QUALITY = 0.75;      // JPEG 质量
-        const API_BASE = "https://haorui.xyz";
+        const API_BASE = "";  // 同源：跟随当前访问域名（apex/www），避免跨域与域名不可达
         let uploadedImages = [];   // 已上传图片 URL
         let uploadedFiles = [];    // 已上传文档 {name,url,size,ext}
         let uploading = false;
@@ -417,7 +417,7 @@
                         continue;
                     }
                     if (file.size > MAX_DOC_SIZE) {
-                        alert(`文档「${file.name}」超过 20MB，无法上传`);
+                        alert(`文档「${file.name}」超过 3MB，无法上传（服务器限制）`);
                         continue;
                     }
                     await processDoc(file);
@@ -565,7 +565,8 @@
             const res = await fetch(`${API_BASE}/api/upload`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ data: base64, filename })
+                body: JSON.stringify({ data: base64, filename }),
+                signal: AbortSignal.timeout(120000)  // 2 分钟无响应则中止，避免无限卡住
             });
             const d = await res.json();
             if (!d.success) throw new Error(d.error || '上传失败');
