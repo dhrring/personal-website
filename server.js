@@ -306,6 +306,219 @@ app.post("/api/upload", async (req, res) => {
   }
 });
 
+// ========== 圣诞树（单向留言墙） ==========
+// 语义：只有「朋友 → 我」这一个方向。所有留言默认不公开，树主挑中的才会挂到树上。
+// 每条留言都会记录提交者 IP，只有树主凭口令才能看到（公开接口只返回挂件和挑中的那几条）。
+//
+// 数据文件：whisper-data 仓库中的 whispers-xmas.json
+// {
+//   owner, treeNo, updatedAt,
+//   wishes: [{ id, name, text, ornament, ip, ua, time, ts, pinned, hidden, pinAt }]
+// }
+
+const XMAS_CHANNEL = 'xmas';
+const XMAS_ORNAMENTS = [
+  'snowflake', 'snowman', 'santa', 'gingerbread', 'stocking', 'gift', 'bell', 'candy',
+  'holly', 'pinecone', 'cocoa', 'star', 'reindeer', 'candle', 'mitten', 'bow'
+];
+const XMAS_MAX_NAME = 20;
+const XMAS_MAX_TEXT = 500;
+const XMAS_CAP = 3000;          // 硬上限，防止无限增长
+const XMAS_IP_WINDOW = 10 * 60 * 1000;  // 同一 IP 的统计窗口
+const XMAS_IP_QUOTA = 3;        // 窗口内同一 IP 最多挂几条
+
+// 管理口令：优先读环境变量 XMAS_ADMIN_KEY；没配则用下面的默认值
+function xmasAdminKey() {
+  return process.env.XMAS_ADMIN_KEY || 'Hori1224';
+}
+
+// 北京时间字符串 YYYY-MM-DD HH:mm（不依赖 Node 的 ICU 数据）
+function beijingTime(ts) {
+  const d = new Date(ts + 8 * 3600 * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) +
+         ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+}
+
+// 取真实客户端 IP：Vercel/Cloudflare 会把来源写在 x-forwarded-for 里
+function clientIp(req) {
+  const h = req.headers || {};
+  let raw = h['x-forwarded-for'] || h['x-real-ip'] || h['cf-connecting-ip'] || '';
+  if (Array.isArray(raw)) raw = raw[0];
+  let ip = String(raw).split(',')[0].trim();
+  if (!ip && req.socket && req.socket.remoteAddress) ip = req.socket.remoteAddress;
+  ip = ip.replace(/^::ffff:/i, '');
+  if (ip === '::1') ip = '127.0.0.1';
+  return ip || 'unknown';
+}
+
+function emptyXmas() {
+  return { owner: '丁浩睿', treeNo: 'HRXMAS', updatedAt: null, wishes: [] };
+}
+
+async function readXmas() {
+  const { list, sha } = await readDataFile(XMAS_CHANNEL);
+  const data = (list && typeof list === 'object' && !Array.isArray(list)) ? list : emptyXmas();
+  if (!Array.isArray(data.wishes)) data.wishes = [];
+  if (!data.owner) data.owner = '丁浩睿';
+  if (!data.treeNo) data.treeNo = 'HRXMAS';
+  return { data, sha };
+}
+
+// 读-改-写。mutator 返回非空字符串表示拒绝（不落盘）。
+// sha 冲突（并发写入）时重新读取后重试，最多 3 次。
+async function mutateXmas(mutator, attempt = 1) {
+  const { data, sha } = await readXmas();
+  const blocked = mutator(data);
+  if (blocked) return { data, blocked };
+  data.updatedAt = new Date().toISOString();
+  try {
+    await writeDataFile(XMAS_CHANNEL, data, sha);
+  } catch (e) {
+    if ((e.status === 409 || e.status === 422) && attempt < 3) {
+      return mutateXmas(mutator, attempt + 1);
+    }
+    throw e;
+  }
+  return { data, blocked: null };
+}
+
+// 【接口 4】公开读取圣诞树：只给挂件清单 + 树主挑中公开的那几条正文
+app.get("/api/xmas", async (req, res) => {
+  try {
+    const { data } = await readXmas();
+    const visible = data.wishes
+      .filter(w => !w.hidden)
+      .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+    const pinned = visible
+      .filter(w => w.pinned)
+      .sort((a, b) => (b.pinAt || b.ts || 0) - (a.pinAt || a.ts || 0))
+      .map(w => ({ id: w.id, name: w.name, text: w.text, ornament: w.ornament, time: w.time }));
+
+    // 其余只给"挂了什么、谁挂的"，不带正文
+    const hang = visible.map(w => ({ id: w.id, name: w.name, ornament: w.ornament, pinned: !!w.pinned }));
+
+    res.json({
+      ok: true,
+      owner: data.owner,
+      treeNo: data.treeNo,
+      updatedAt: data.updatedAt || null,
+      total: visible.length,
+      pinned,
+      hang
+    });
+  } catch (e) {
+    console.error("读取圣诞树失败:", e.message);
+    res.status(500).json({ ok: false, error: "树暂时没连上" });
+  }
+});
+
+// 【接口 5】提交一条祝福：只进不出，自动记录 IP / UA / 时间，默认不公开
+app.post("/api/xmas", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || '').replace(/\s+/g, ' ').trim().slice(0, XMAS_MAX_NAME);
+    const text = String(body.text || '').trim().slice(0, XMAS_MAX_TEXT);
+    let ornament = String(body.ornament || 'snowflake');
+    if (XMAS_ORNAMENTS.indexOf(ornament) === -1) ornament = 'snowflake';
+
+    if (!text) return res.status(400).json({ ok: false, error: '总得写句话吧' });
+
+    const ip = clientIp(req);
+    const now = Date.now();
+    const id = now.toString(36) + Math.random().toString(36).slice(2, 7);
+
+    const { blocked } = await mutateXmas(function (data) {
+      const recent = data.wishes.filter(w => w.ip === ip && now - (w.ts || 0) < XMAS_IP_WINDOW);
+      if (recent.length >= XMAS_IP_QUOTA) return 'frequent';
+      if (data.wishes.length >= XMAS_CAP) return 'full';
+      data.wishes.push({
+        id: id,
+        name: name || '匿名朋友',
+        text: text,
+        ornament: ornament,
+        ip: ip,
+        ua: String(req.headers['user-agent'] || '').slice(0, 220),
+        time: beijingTime(now),
+        ts: now,
+        pinned: false,
+        hidden: false
+      });
+      return null;
+    });
+
+    if (blocked === 'frequent') {
+      return res.status(429).json({ ok: false, error: '你刚挂过几条啦，歇一会儿再来' });
+    }
+    if (blocked === 'full') {
+      return res.status(429).json({ ok: false, error: '树上挂满了，等树主整理一下' });
+    }
+    res.json({ ok: true, id: id });
+  } catch (e) {
+    console.error("写入圣诞树失败:", e);
+    res.status(500).json({ ok: false, error: "服务器打了个嗝，稍后再试" });
+  }
+});
+
+// 【接口 6】树主后台：凭口令查看全部（含 IP）/ 置顶 / 取消置顶 / 隐藏 / 恢复 / 删除
+app.post("/api/xmas/admin", async (req, res) => {
+  const body = req.body || {};
+  const key = String(body.key || req.headers['x-xmas-key'] || '');
+  if (!key || key !== xmasAdminKey()) {
+    return res.status(401).json({ ok: false, error: '口令不对' });
+  }
+
+  const action = String(body.action || 'list');
+
+  try {
+    if (action === 'list') {
+      const { data } = await readXmas();
+      const wishes = data.wishes.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      return res.json({
+        ok: true,
+        owner: data.owner,
+        treeNo: data.treeNo,
+        updatedAt: data.updatedAt || null,
+        total: wishes.length,
+        wishes: wishes
+      });
+    }
+
+    const id = String(body.id || '');
+    if (!id) return res.status(400).json({ ok: false, error: '缺少 id' });
+
+    if (action === 'delete') {
+      const r = await mutateXmas(function (data) {
+        const before = data.wishes.length;
+        data.wishes = data.wishes.filter(w => w.id !== id);
+        return data.wishes.length === before ? 'missing' : null;
+      });
+      if (r.blocked) return res.status(404).json({ ok: false, error: '这条留言不在了' });
+      return res.json({ ok: true, total: r.data.wishes.length });
+    }
+
+    if (action === 'pin' || action === 'unpin' || action === 'hide' || action === 'show') {
+      const r = await mutateXmas(function (data) {
+        const w = data.wishes.find(x => x.id === id);
+        if (!w) return 'missing';
+        if (action === 'pin') { w.pinned = true; w.hidden = false; w.pinAt = Date.now(); }
+        if (action === 'unpin') { w.pinned = false; }
+        if (action === 'hide') { w.hidden = true; w.pinned = false; }
+        if (action === 'show') { w.hidden = false; }
+        return null;
+      });
+      if (r.blocked) return res.status(404).json({ ok: false, error: '这条留言不在了' });
+      return res.json({ ok: true, total: r.data.wishes.length });
+    }
+
+    return res.status(400).json({ ok: false, error: '未知操作' });
+  } catch (e) {
+    console.error("圣诞树管理失败:", e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 // 启动端口
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log("服务启动成功"));
