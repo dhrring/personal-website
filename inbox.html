@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>收件箱</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"DengXian","等线","DengXian Light",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+body{background:#f7f8fa;padding:20px 16px 48px;max-width:760px;margin:0 auto;color:#222;}
+.hd{text-align:center;margin:8px 0 18px;}
+.hd h1{font-size:22px;font-weight:700;letter-spacing:.04em;}
+.hd p{font-size:12.5px;color:#9aa0aa;margin-top:6px;}
+
+/* 口令门 */
+.gate{background:#fff;border-radius:16px;padding:22px 18px;box-shadow:0 4px 18px rgba(0,0,0,.06);max-width:420px;margin:40px auto 0;}
+.gate h2{font-size:16px;margin-bottom:16px;font-weight:700;}
+.gate .tip{font-size:12px;color:#9aa0aa;margin-top:10px;line-height:1.6;}
+
+/* 浮动标签 */
+.ff{position:relative;margin-bottom:14px;}
+.ff .in{width:100%;height:54px;border:1px solid #e5e7eb;border-radius:10px;padding:20px 14px 6px;font-size:15px;outline:none;background:#fff;color:#222;transition:border-color .18s,box-shadow .18s;}
+.ff .in::placeholder{color:transparent;}
+.ff > label{position:absolute;left:15px;top:17px;font-size:15px;color:#9aa0aa;pointer-events:none;transition:all .16s cubic-bezier(.4,0,.2,1);}
+.ff .in:focus{border-color:#4e8aff;box-shadow:0 0 0 3px rgba(78,138,255,.12);}
+.ff .in:focus + label,
+.ff .in:not(:placeholder-shown) + label{top:7px;font-size:11.5px;color:#4e8aff;letter-spacing:.04em;}
+
+.btn{height:46px;width:100%;border:none;border-radius:10px;background:#4e8aff;color:#fff;font-size:15px;cursor:pointer;transition:.16s;}
+.btn:active{transform:scale(.99);}
+.btn:disabled{background:#aaa;cursor:not-allowed;}
+
+/* 主区 */
+.wrap{display:none;}
+.wrap.on{display:block;}
+.tabs{display:flex;gap:8px;background:#eceff4;padding:4px;border-radius:12px;margin-bottom:14px;}
+.tab{flex:1;height:40px;border:none;background:none;border-radius:9px;font-size:14px;color:#6b7280;cursor:pointer;transition:.16s;}
+.tab.on{background:#fff;color:#222;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.06);}
+.tab b{font-weight:600;}
+
+.stats{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+.stat{flex:1;min-width:74px;background:#fff;border-radius:10px;padding:10px 8px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.04);}
+.stat i{display:block;font-style:normal;font-size:19px;font-weight:700;color:#222;}
+.stat span{font-size:11.5px;color:#9aa0aa;}
+
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
+.mini{height:36px;padding:0 14px;border-radius:18px;border:1px solid #d7dce5;background:#fff;color:#44506a;font-size:13px;cursor:pointer;}
+.mini.on{background:#4e8aff;border-color:#4e8aff;color:#fff;}
+.mini.primary{background:#4e8aff;border-color:#4e8aff;color:#fff;}
+.mini:disabled{opacity:.5;cursor:not-allowed;}
+.sp{flex:1;}
+
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.05);position:relative;}
+.card .row1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.who{font-size:14px;font-weight:700;color:#2a2f38;}
+.when{font-size:12px;color:#9aa0aa;}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2f8;color:#6b7280;}
+.tag.gold{background:#fff5e0;color:#a9762a;}
+.tag.grey{background:#f0f1f4;color:#8a93a0;}
+.tag.ip{background:#f2f6ff;color:#4e6eb8;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;}
+.msg{font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word;color:#333;}
+.msg.empty{color:#b0b4bb;font-size:13px;}
+
+.media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
+.media-cell{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#f0f1f4;border:2px solid transparent;cursor:pointer;}
+.media-cell img{width:100%;height:100%;object-fit:cover;}
+.doc-rows{display:flex;flex-direction:column;gap:8px;margin-top:12px;}
+.doc-row{position:relative;display:flex;align-items:center;gap:10px;padding:10px;border:1.5px solid #eef0f3;border-radius:10px;background:#fbfcfe;cursor:pointer;}
+.file-badge{flex-shrink:0;width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;}
+.file-badge.pdf{background:#e54848;}
+.file-badge.word{background:#2b7cd3;}
+.file-badge.ppt{background:#ed7d31;}
+.file-badge.excel{background:#28a745;}
+.file-badge.text{background:#8a93a0;}
+.file-badge.file{background:#8a93a0;}
+.doc-meta{flex:1;min-width:0;}
+.doc-name{font-size:14px;color:#2a2f38;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.doc-sub{font-size:12px;color:#9aa0aa;margin-top:2px;}
+
+.check{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.85);border:1.5px solid #c3c9d4;display:none;align-items:center;justify-content:center;}
+.check svg{width:13px;height:13px;display:none;}
+body.select-mode .check{display:flex;}
+.media-cell.selected,.doc-row.selected{border-color:#4e8aff;background:#f3f7ff;}
+.media-cell.selected .check,.doc-row.selected .check{background:#4e8aff;border-color:#4e8aff;}
+.media-cell.selected .check svg,.doc-row.selected .check svg{display:block;}
+
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;}
+.act{height:32px;padding:0 12px;border-radius:8px;border:1px solid #e2e6ed;background:#fff;color:#5a6474;font-size:12.5px;cursor:pointer;}
+.act:hover{border-color:#b9c0cc;color:#2a3038;}
+.act.danger{color:#d44b4b;border-color:#f0d2d2;}
+.act.pin{color:#a9762a;border-color:#f0dfc0;background:#fffaf0;}
+.act:disabled{opacity:.45;cursor:not-allowed;}
+
+.pic{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-top:10px;display:block;border:1px solid #eef0f3;}
+.hint{text-align:center;color:#9aa0aa;font-size:13px;padding:40px 10px;}
+.foot{text-align:center;font-size:12px;color:#b0b4bb;margin-top:22px;line-height:1.8;}
+
+#zipMask{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);}
+#zipMask.show{display:flex;}
+.zip-box{background:#fff;border-radius:14px;padding:24px 28px;text-align:center;min-width:200px;}
+.spin{width:34px;height:34px;border:3px solid #dbe4f5;border-top-color:#4e8aff;border-radius:50%;margin:0 auto 14px;animation:rot .8s linear infinite;}
+@keyframes rot{to{transform:rotate(360deg);}}
+#zipText{font-size:14px;color:#44506a;}
+
+@media (max-width:480px){
+  body{padding:16px 12px 40px;}
+  .hd h1{font-size:20px;}
+  .media-grid{gap:6px;}
+  .card{padding:14px;}
+  .stat i{font-size:17px;}
+}
+</style>
+</head>
+<body>
+<div class="hd">
+  <h1>收件箱</h1>
+  <p>悄悄话与圣诞树，一个口令管两件事</p>
+</div>
+
+<!-- 口令门 -->
+<div class="gate" id="gate">
+  <h2>口令</h2>
+  <div class="ff">
+    <input class="in" id="keyInput" type="password" placeholder=" " autocomplete="current-password">
+    <label for="keyInput">口令</label>
+  </div>
+  <button class="btn" id="gateBtn">进去</button>
+  <div class="tip" id="gateTip">口令对了才能看到内容和 IP。</div>
+</div>
+
+<!-- 主区 -->
+<div class="wrap" id="wrap">
+  <div class="tabs">
+    <button class="tab on" data-tab="w" id="tabW">悄悄话 <b></b></button>
+    <button class="tab" data-tab="x" id="tabX">圣诞树 <b></b></button>
+  </div>
+
+  <div id="paneW">
+    <div class="bar">
+      <button class="mini" id="enterSelect">多选下载</button>
+      <button class="mini primary" id="downloadBtn" style="display:none">下载选中 (0)</button>
+      <button class="mini" id="selectAll" style="display:none">全选</button>
+      <button class="mini" id="exitSelect" style="display:none">取消</button>
+      <span class="sp"></span>
+      <button class="mini" id="refreshW">刷新</button>
+    </div>
+    <div id="listW"><div class="hint">载入中…</div></div>
+  </div>
+
+  <div id="paneX" style="display:none">
+    <div class="stats" id="xStats"></div>
+    <div class="bar">
+      <button class="mini on" data-filter="all">全部</button>
+      <button class="mini" data-filter="hang">已挂出</button>
+      <button class="mini" data-filter="hidden">隐藏</button>
+      <span class="sp"></span>
+      <button class="mini" id="refreshX">刷新</button>
+    </div>
+    <div id="listX"><div class="hint">载入中…</div></div>
+  </div>
+
+  <div class="foot">只有赢着这一页时才能看，关上就忘掉口令。</div>
+</div>
+
+<div id="zipMask">
+  <div class="zip-box">
+    <div class="spin"></div>
+    <div id="zipText">正在打包文件...</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const API = "";
+const CHANNEL = "default";
+const STORE = "inboxKey";
+
+let KEY = sessionStorage.getItem(STORE) || "";
+let whispers = [];
+let xdata = null;
+let filter = "all";
+let selectMode = false;
+let selectedCount = 0;
+
+const listW = document.getElementById("listW");
+const listX = document.getElementById("listX");
+const zipMask = document.getElementById("zipMask");
+const zipText = document.getElementById("zipText");
+const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`;
+
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]);
+}
+function getExt(name){
+  const m = String(name || "").toLowerCase().match(/\.(\w+)$/);
+  return m ? m[1] : "";
+}
+function docKind(ext){
+  if (ext === "pdf") return "pdf";
+  if (["doc","docx","rtf","pages"].indexOf(ext) !== -1) return "word";
+  if (["ppt","pptx","key"].indexOf(ext) !== -1) return "ppt";
+  if (["xls","xlsx","csv","numbers"].indexOf(ext) !== -1) return "excel";
+  if (["txt","md","log"].indexOf(ext) !== -1) return "text";
+  return "file";
+}
+function formatSize(bytes){
+  if (!bytes) return "";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + " KB";
+  return (bytes/(1024*1024)).toFixed(1) + " MB";
+}
+
+/* ---------------- 门 ---------------- */
+function showGate(msg){
+  document.getElementById("gate").style.display = "block";
+  document.getElementById("wrap").classList.remove("on");
+  if (msg) document.getElementById("gateTip").textContent = msg;
+}
+function passGate(){
+  document.getElementById("gate").style.display = "none";
+  document.getElementById("wrap").classList.add("on");
+  loadWhispers();
+  loadXmas();
+}
+
+async function tryKey(k){
+  const btn = document.getElementById("gateBtn");
+  btn.disabled = true;
+  btn.textContent = "验证中…";
+  try {
+    const res = await fetch(`${API}/api/xmas/admin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: k, action: "list" })
+    });
+    if (res.status === 401) throw new Error("口令不对");
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error || "打不开");
+    KEY = k;
+    sessionStorage.setItem(STORE, k);
+    xdata = d;
+    passGate();
+  } catch (e) {
+    document.getElementById("gateTip").textContent = e.message || "口令不对";
+    sessionStorage.removeItem(STORE);
+    KEY = "";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "进去";
+  }
+}
+
+document.getElementById("gateBtn").addEventListener("click", () => {
+  const v = document.getElementById("keyInput").value.trim();
+  if (!v) return;
+  tryKey(v);
+});
+document.getElementById("keyInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("gateBtn").click();
+});
+
+/* ---------------- 悄悄话 ---------------- */
+async function loadWhispers(){
+  listW.innerHTML = '<div class="hint">载入中…</div>';
+  try {
+    const res = await fetch(`${API}/api/whispers?channel=${CHANNEL}&key=${encodeURIComponent(KEY)}`, { cache: "no-store" });
+    if (res.status === 401) throw new Error("401");
+    const list = await res.json();
+    whispers = Array.isArray(list) ? list : [];
+    whispers.sort((a, b) => (b.id || 0) - (a.id || 0));
+    document.getElementById("tabW").querySelector("b").textContent = whispers.length ? whispers.length : "";
+    renderWhispers();
+  } catch (e) {
+    listW.innerHTML = '<div class="hint">加载失败，口令可能过期了，刷新重试</div>';
+  }
+}
+
+function renderWhispers(){
+  listW.innerHTML = "";
+  if (!whispers.length){ listW.innerHTML = '<div class="hint">还没有悄悄话</div>'; return; }
+
+  whispers.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const row1 = document.createElement("div");
+    row1.className = "row1";
+    row1.innerHTML =
+      '<span class="who">' + esc(item.name || "匿名朋友") + '</span>' +
+      '<span class="when">' + esc(item.time || "") + '</span>' +
+      (item.ip ? '<span class="tag ip" title="' + esc(item.ua || "") + '">' + esc(item.ip) + '</span>' : '');
+    card.appendChild(row1);
+
+    const p = document.createElement("p");
+    p.className = "msg" + (item.text ? "" : " empty");
+    p.textContent = item.text || "（无文字，只有附件）";
+    card.appendChild(p);
+
+    if (Array.isArray(item.images) && item.images.length){
+      const grid = document.createElement("div");
+      grid.className = "media-grid";
+      item.images.forEach(u => {
+        const cell = document.createElement("div");
+        cell.className = "media-cell";
+        cell.dataset.url = u;
+        cell.dataset.name = decodeURIComponent(String(u).split("/").pop().split("?")[0]) || "image.jpg";
+        cell.dataset.type = "image";
+        const img = document.createElement("img");
+        img.src = u; img.loading = "lazy";
+        cell.appendChild(img);
+        cell.appendChild(makeCheck());
+        cell.addEventListener("click", () => onCellClick(cell));
+        grid.appendChild(cell);
+      });
+      card.appendChild(grid);
+    }
+
+    if (Array.isArray(item.files) && item.files.length){
+      const rows = document.createElement("div");
+      rows.className = "doc-rows";
+      item.files.forEach(f => {
+        const row = document.createElement("div");
+        row.className = "doc-row";
+        row.dataset.url = f.url;
+        row.dataset.name = f.name || "file";
+        row.dataset.type = "doc";
+        const kind = docKind(getExt(f.name || ""));
+        const badge = document.createElement("div");
+        badge.className = "file-badge " + kind;
+        badge.textContent = kind === "file" ? "FILE" : kind.toUpperCase();
+        const meta = document.createElement("div");
+        meta.className = "doc-meta";
+        const nm = document.createElement("div");
+        nm.className = "doc-name";
+        nm.textContent = f.name;
+        const sub = document.createElement("div");
+        sub.className = "doc-sub";
+        sub.textContent = f.size ? formatSize(f.size) : "点击下载";
+        meta.appendChild(nm); meta.appendChild(sub);
+        row.appendChild(badge); row.appendChild(meta);
+        row.appendChild(makeCheck());
+        row.addEventListener("click", () => onCellClick(row));
+        rows.appendChild(row);
+      });
+      card.appendChild(rows);
+    }
+
+    const acts = document.createElement("div");
+    acts.className = "acts";
+    const del = document.createElement("button");
+    del.className = "act danger";
+    del.textContent = "删除";
+    del.addEventListener("click", () => delWhisper(item.id));
+    acts.appendChild(del);
+    card.appendChild(acts);
+
+    listW.appendChild(card);
+  });
+}
+
+async function delWhisper(id){
+  if (!confirm("删掉这条？删了就没了")) return;
+  try {
+    const res = await fetch(`${API}/api/whispers/delete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: KEY, channel: CHANNEL, id: String(id) })
+    });
+    const d = await res.json();
+    if (!d.success) throw new Error(d.error || "删不掉");
+    whispers = whispers.filter(w => String(w.id) !== String(id));
+    document.getElementById("tabW").querySelector("b").textContent = whispers.length || "";
+    renderWhispers();
+  } catch (e)
+  { alert(e.message || "删不掉，稍后再试"); }
+}
+
+function makeCheck(){
+  const d = document.createElement("div");
+  d.className = "check";
+  d.innerHTML = CHECK_SVG;
+  return d;
+}
+function onCellClick(cell){
+  if (selectMode){ toggleSelect(cell); return; }
+  if (cell.dataset.type === "image") window.open(cell.dataset.url, "_blank");
+  else downloadOne(cell.dataset.url, cell.dataset.name);
+}
+function toggleSelect(cell){
+  if (cell.classList.contains("selected")){ cell.classList.remove("selected"); selectedCount--; }
+  else { cell.classList.add("selected"); selectedCount++; }
+  document.getElementById("downloadBtn").textContent = `下载选中 (${selectedCount})`;
+}
+function allCells(){ return Array.from(document.querySelectorAll(".media-cell, .doc-row")); }
+
+/* ---------------- 圣诞树 ---------------- */
+async function loadXmas(){
+  listX.innerHTML = '<div class="hint">载入中…</div>';
+  try {
+    const res = await fetch(`${API}/api/xmas/admin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: KEY, action: "list" })
+    });
+    if (res.status === 401) throw new Error("401");
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error || "打不开");
+    xdata = d;
+    document.getElementById("tabX").querySelector("b").textContent = d.total ? d.total : "";
+    renderStats();
+    renderXmas();
+  } catch (e) {
+    listX.innerHTML = '<div class="hint">加载失败，口令可能过期了</div>';
+  }
+}
+
+function renderStats(){
+  const ws = (xdata && xdata.wishes) || [];
+  const hang = ws.filter(w => w.pinned && !w.hidden).length;
+  const hidden = ws.filter(w => w.hidden).length;
+  const withPic = ws.filter(w => w.image).length;
+  document.getElementById("xStats").innerHTML =
+    '<div class="stat"><i>' + ws.length + '</i><span>收到</span></div>' +
+    '<div class="stat"><i>' + hang + '</i><span>已挂出</span></div>' +
+    '<div class="stat"><i>' + hidden + '</i><span>已隐藏</span></div>' +
+    '<div class="stat"><i>' + withPic + '</i><span>带图</span></div>';
+}
+
+function renderXmas(){
+  const ws = (xdata && xdata.wishes) || [];
+  let list = ws;
+  if (filter === "hang") list = ws.filter(w => w.pinned && !w.hidden);
+  if (filter === "hidden") list = ws.filter(w => w.hidden);
+
+  listX.innerHTML = "";
+  if (!list.length){ listX.innerHTML = '<div class="hint">这里还没有</div>'; return; }
+
+  list.forEach(w => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const row1 = document.createElement("div");
+    row1.className = "row1";
+    const isHang = w.pinned && !w.hidden;
+    row1.innerHTML =
+      '<span class="who">' + esc(w.name || "匿名朋友") + '</span>' +
+      '<span class="when">' + esc(w.time || "") + '</span>' +
+      '<span class="tag ' + (isHang ? "gold" : "grey") + '">' + (w.hidden ? "隐藏" : (w.pinned ? "挂在中" : "未挂出")) + '</span>' +
+      (w.ornament === "custom" ? '<span class="tag">自带礼物</span>' : '<span class="tag">' + esc(w.ornament || "") + '</span>') +
+      (w.ip ? '<span class="tag ip" title="' + esc(w.ua || "") + '">' + esc(w.ip) + '</span>' : '');
+    card.appendChild(row1);
+
+    const p = document.createElement("p");
+    p.className = "msg" + (w.text ? "" : " empty");
+    p.textContent = w.text || "（无文字，只有图）";
+    card.appendChild(p);
+
+    if (w.image){
+      const im = document.createElement("img");
+      im.className = "pic";
+      im.src = w.image; im.loading = "lazy";
+      im.addEventListener("click", () => window.open(w.image, "_blank"));
+      im.style.cursor = "zoom-in";
+      card.appendChild(im);
+    }
+
+    const acts = document.createElement("div");
+    acts.className = "acts";
+
+    function mk(text, cls, fn, disabled){
+      const b = document.createElement("button");
+      b.className = "act " + (cls || "");
+      b.textContent = text;
+      if (disabled) b.disabled = true;
+      b.addEventListener("click", fn);
+      return b;
+    }
+
+    if (w.hidden){
+      acts.appendChild(mk("恢复", "", () => adminAction("show", w.id)));
+    } else if (w.pinned){
+      acts.appendChild(mk("取消置顶", "pin", () => adminAction("unpin", w.id)));
+    } else {
+      acts.appendChild(mk("置顶挂出", "pin", () => adminAction("pin", w.id)));
+    }
+    if (!w.hidden && !w.pinned){
+      acts.appendChild(mk("跳过", "", () => adminAction("hide", w.id)));
+    } else if (w.pinned){
+      acts.appendChild(mk("撤下", "", () => adminAction("hide", w.id)));
+    }
+    acts.appendChild(mk("删除", "danger", () => adminAction("delete", w.id)));
+    card.appendChild(acts);
+
+    listX.appendChild(card);
+  });
+}
+
+async function adminAction(action, id){
+  if (action === "delete" && !confirm("删掉这条？删了就没了")) return;
+  try {
+    const res = await fetch(`${API}/api/xmas/admin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: KEY, action: action, id: String(id) })
+    });
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error || "没成功");
+    await loadXmas();
+  } catch (e){ alert(e.message || "没成功，再试一次"); }
+}
+
+/* ---------------- tab / 筛选 ---------------- */
+document.querySelectorAll(".tab").forEach(t => {
+  t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(o => o.classList.remove("on"));
+    t.classList.add("on");
+    const isW = t.dataset.tab === "w";
+    document.getElementById("paneW").style.display = isW ? "block" : "none";
+    document.getElementById("paneX").style.display = isW ? "none" : "block";
+    if (!isW) loadXmas(); else loadWhispers();
+  });
+});
+
+document.querySelectorAll("[data-filter]").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("[data-filter]").forEach(o => o.classList.remove("on"));
+    b.classList.add("on");
+    filter = b.dataset.filter;
+    renderXmas();
+  });
+});
+
+document.getElementById("refreshW").addEventListener("click", loadWhispers);
+document.getElementById("refreshX").addEventListener("click", loadXmas);
+
+/* ---------------- 多选下载 ---------------- */
+document.getElementById("enterSelect").addEventListener("click", () => {
+  selectMode = true;
+  document.body.classList.add("select-mode");
+  document.getElementById("enterSelect").style.display = "none";
+  document.getElementById("downloadBtn").style.display = "";
+  document.getElementById("selectAll").style.display = "";
+  document.getElementById("exitSelect").style.display = "";
+});
+document.getElementById("exitSelect").addEventListener("click", () => {
+  selectMode = false;
+  document.body.classList.remove("select-mode");
+  allCells().forEach(c => c.classList.remove("selected"));
+  selectedCount = 0;
+  document.getElementById("downloadBtn").textContent = "下载选中 (0)";
+  document.getElementById("enterSelect").style.display = "";
+  document.getElementById("downloadBtn").style.display = "none";
+  document.getElementById("selectAll").style.display = "none";
+  document.getElementById("exitSelect").style.display = "none";
+});
+document.getElementById("selectAll").addEventListener("click", e => {
+  const cells = allCells();
+  const allSelected = cells.length > 0 && cells.every(c => c.classList.contains("selected"));
+  cells.forEach(c => {
+    if (allSelected) c.classList.remove("selected");
+    else c.classList.add("selected");
+  });
+  selectedCount = allSelected ? 0 : cells.length;
+  e.target.textContent = allSelected ? "全选" : "取消全选";
+  document.getElementById("downloadBtn").textContent = `下载选中 (${selectedCount})`;
+});
+document.getElementById("downloadBtn").addEventListener("click", downloadSelected);
+
+async function downloadOne(url, name){
+  try {
+    const blob = await fetch(url).then(r => { if (!r.ok) throw new Error("network"); return r.blob(); });
+    saveBlob(blob, name);
+  } catch (e){ window.open(url, "_blank"); }
+}
+function saveBlob(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name || "download";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function downloadSelected(){
+  const cells = allCells().filter(c => c.classList.contains("selected"));
+  if (!cells.length){ alert("请先选择要下载的图片或文档"); return; }
+  if (typeof JSZip === "undefined"){ alert("打包组件未加载，请检查网络后刷新"); return; }
+  zipMask.classList.add("show");
+  try {
+    const zip = new JSZip();
+    const nameCount = {};
+    for (let i = 0; i < cells.length; i++){
+      const c = cells[i];
+      zipText.textContent = `正在获取文件 (${i+1}/${cells.length})...`;
+      let blob;
+      try {
+        blob = await fetch(c.dataset.url).then(r => { if (!r.ok) throw new Error("fetch"); return r.blob(); });
+      } catch (e){
+        alert(`文件「${c.dataset.name}」获取失败，已跳过`);
+        continue;
+      }
+      let name = c.dataset.name || "file";
+      if (nameCount[name]){
+        const dot = name.lastIndexOf(".");
+        const base = dot > 0 ? name.slice(0, dot) : name;
+        const ext = dot > 0 ? name.slice(dot) : "";
+        name = `${base}-${nameCount[name]}${ext}`;
+      }
+      nameCount[c.dataset.name] = (nameCount[c.dataset.name] || 0) + 1;
+      zip.file(name, blob);
+    }
+    zipText.textContent = "正在生成压缩包...";
+    const content = await zip.generateAsync({ type: "blob" }, meta => {
+      zipText.textContent = `正在压缩 ${meta.percent.toFixed(0)}%`;
+    });
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;
+    saveBlob(content, `悄悄话附件-${stamp}.zip`);
+  } catch (e){
+    alert("打包失败：" + (e.message || "未知错误"));
+  } finally {
+    zipMask.classList.remove("show");
+  }
+}
+
+/* ---------------- 启动 ---------------- */
+if (KEY) passGate(); else showGate();
+</script>
+</body>
+</html>
