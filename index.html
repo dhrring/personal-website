@@ -406,6 +406,71 @@
             transform: translateY(-1px) scale(0.98);
         }
 
+        /* ========== 第三页：圣诞树入口 ========== */
+        .xmas-entry {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            width: 100%;
+            max-width: 300px;
+            margin: 18px auto 0;
+            padding: 14px 18px 14px 16px;
+            border-radius: 16px;
+            background: #ffffff;
+            border: 1px solid rgba(10, 73, 157, 0.12);
+            text-decoration: none;
+            color: #1e293b;
+            box-shadow: 0 6px 18px rgba(10, 73, 157, 0.07);
+            transition: all 0.32s cubic-bezier(0.2, 0, 0.2, 1);
+            opacity: 0;
+            animation: fadeInUp 0.8s ease forwards 0.45s;
+        }
+
+        .xmas-entry:hover {
+            box-shadow: 0 14px 30px rgba(10, 73, 157, 0.16);
+            border-color: rgba(10, 73, 157, 0.3);
+        }
+
+        .xmas-entry:active {
+            transform: scale(0.985);
+        }
+
+        .xe-tree {
+            width: 34px;
+            height: 40px;
+            flex: 0 0 auto;
+            display: block;
+        }
+
+        .xe-txt {
+            flex: 1;
+            min-width: 0;
+            text-align: left;
+        }
+
+        .xe-txt b {
+            display: block;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: #0a499d;
+            line-height: 1.4;
+        }
+
+        .xe-txt i {
+            display: block;
+            font-style: normal;
+            font-size: 11.5px;
+            color: #94a3b8;
+            margin-top: 4px;
+            line-height: 1.55;
+        }
+
+        .xe-arrow {
+            flex: 0 0 auto;
+            font-size: 15px;
+            color: #c3ccd9;
+        }
+
         /* ========== 动画 ========== */
         @keyframes fadeInUp {
             from {
@@ -564,6 +629,23 @@
         <div class="whisper-section container">
             <div class="section-title">为我留言</div>
             <a href="whisper.html" class="whisper-btn">💬 说悄悄话给我</a>
+            <a href="xmas.html" class="xmas-entry">
+                <svg class="xe-tree" viewBox="0 0 48 54" fill="none" aria-hidden="true">
+                    <path d="M24 8 L34 23 H14 Z" fill="#7FC3AC"/>
+                    <path d="M24 16 L38 34 H10 Z" fill="#68B084"/>
+                    <path d="M24 25 L42 45 H6 Z" fill="#4A9068"/>
+                    <rect x="21" y="44" width="6" height="7" rx="1.5" fill="#8B5E3C"/>
+                    <path d="M24 1.4 l1.7 3.5 3.8.5-2.8 2.6.7 3.7-3.4-1.8-3.4 1.8.7-3.7-2.8-2.6 3.8-.5z" fill="#E8B45F"/>
+                    <circle cx="17" cy="38" r="1.7" fill="#F2C96F"/>
+                    <circle cx="31" cy="41" r="1.7" fill="#E4574A"/>
+                    <circle cx="24" cy="30" r="1.6" fill="#FDFEFF"/>
+                </svg>
+                <span class="xe-txt">
+                    <b>来给我的圣诞树挂个祝福</b>
+                    <i>只有我能看见，挑中的会挂出来</i>
+                </span>
+                <span class="xe-arrow">→</span>
+            </a>
         </div>
     </div>
 </div>
