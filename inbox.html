@@ -159,7 +159,7 @@ body.select-mode .check{display:flex;}
     <div id="listX"><div class="hint">载入中…</div></div>
   </div>
 
-  <div class="foot">只有赢着这一页时才能看，关上就忘掉口令。</div>
+  <div class="foot">只有看着这一页时才能看，关上就忘掉口令。</div>
 </div>
 
 <div id="zipMask">
@@ -371,8 +371,9 @@ async function delWhisper(id){
     whispers = whispers.filter(w => String(w.id) !== String(id));
     document.getElementById("tabW").querySelector("b").textContent = whispers.length || "";
     renderWhispers();
-  } catch (e)
-  { alert(e.message || "删不掉，稍后再试"); }
+  } catch (e) {
+    alert(e.message || "删不掉，稍后再试");
+  }
 }
 
 function makeCheck(){
@@ -445,7 +446,7 @@ function renderXmas(){
     row1.innerHTML =
       '<span class="who">' + esc(w.name || "匿名朋友") + '</span>' +
       '<span class="when">' + esc(w.time || "") + '</span>' +
-      '<span class="tag ' + (isHang ? "gold" : "grey") + '">' + (w.hidden ? "隐藏" : (w.pinned ? "挂在中" : "未挂出")) + '</span>' +
+      '<span class="tag ' + (isHang ? "gold" : "grey") + '">' + (w.hidden ? "隐藏" : (w.pinned ? "已挂出" : "未挂出")) + '</span>' +
       (w.ornament === "custom" ? '<span class="tag">自带礼物</span>' : '<span class="tag">' + esc(w.ornament || "") + '</span>') +
       (w.ip ? '<span class="tag ip" title="' + esc(w.ua || "") + '">' + esc(w.ip) + '</span>' : '');
     card.appendChild(row1);
@@ -467,11 +468,10 @@ function renderXmas(){
     const acts = document.createElement("div");
     acts.className = "acts";
 
-    function mk(text, cls, fn, disabled){
+    function mk(text, cls, fn){
       const b = document.createElement("button");
       b.className = "act " + (cls || "");
       b.textContent = text;
-      if (disabled) b.disabled = true;
       b.addEventListener("click", fn);
       return b;
     }
@@ -483,10 +483,10 @@ function renderXmas(){
     } else {
       acts.appendChild(mk("置顶挂出", "pin", () => adminAction("pin", w.id)));
     }
-    if (!w.hidden && !w.pinned){
-      acts.appendChild(mk("跳过", "", () => adminAction("hide", w.id)));
-    } else if (w.pinned){
+    if (w.pinned && !w.hidden){
       acts.appendChild(mk("撤下", "", () => adminAction("hide", w.id)));
+    } else if (!w.hidden){
+      acts.appendChild(mk("跳过", "", () => adminAction("hide", w.id)));
     }
     acts.appendChild(mk("删除", "danger", () => adminAction("delete", w.id)));
     card.appendChild(acts);

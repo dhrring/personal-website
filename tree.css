@@ -186,6 +186,7 @@ body.dimmed .bg{filter:brightness(.62) saturate(.9);}
 .orn-pick span{font-size:10.5px;color:#9FB0C7;white-space:nowrap;}
 .orn-pick.on .disc{border-color:#F2C97C;box-shadow:0 0 0 4px rgba(242,201,124,.22),0 6px 16px rgba(4,11,26,.4);transform:translateY(-3px) scale(1.04);}
 .orn-pick.on span{color:#F5DCAE;}
+.orn-pick.mine{order:-1;}
 .orn-pick.mine .disc{border-style:dashed;background:rgba(255,255,255,.08);color:#9FB0C7;font-size:20px;}
 
 /* 上传 */
