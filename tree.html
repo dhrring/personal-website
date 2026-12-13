@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#0b1428"/>
+<title>挂个祝福吧</title>
+<meta name="description" content="在树上挂一份祝福，只有我能看见。">
+<meta property="og:title" content="挂个祝福吧"/>
+<meta property="og:description" content="写完只有我能看见，挑中的会挂到树上。"/>
+<meta property="og:type" content="website"/>
+<link rel="stylesheet" href="tree.css">
+</head>
+<body>
+
+<!-- ================= 背景 ================= -->
+<div class="bg" aria-hidden="true">
+  <div class="stars"></div>
+  <div class="moon"></div>
+  <svg class="plum" viewBox="0 0 360 320" fill="none">
+    <g stroke="#2A1E1A" stroke-linecap="round">
+      <path d="M-20 40 C 60 62, 120 96, 168 138" stroke-width="9" stroke="#241a16" opacity=".9"/>
+      <path d="M40 52 C 74 44, 104 34, 132 18" stroke-width="5.5" stroke="#241a16" opacity=".9"/>
+      <path d="M96 84 C 128 78, 158 84, 186 100" stroke-width="4.5" stroke="#241a16" opacity=".9"/>
+      <path d="M140 118 C 162 122, 182 136, 196 158" stroke-width="4" stroke="#241a16" opacity=".9"/>
+      <path d="M118 70 C 118 96, 112 118, 100 140" stroke-width="3.5" stroke="#241a16" opacity=".85"/>
+    </g>
+    <g fill="#F7D873">
+      <g opacity=".95"><circle cx="132" cy="16" r="4.4"/><circle cx="140" cy="10" r="3.6"/><circle cx="126" cy="9" r="3.6"/><circle cx="129" cy="21" r="3.4"/><circle cx="138" cy="22" r="3.4"/><circle cx="133" cy="15" r="2.4" fill="#D89B3A"/></g>
+      <g opacity=".9"><circle cx="188" cy="99" r="4"/><circle cx="196" cy="94" r="3.2"/><circle cx="182" cy="93" r="3.2"/><circle cx="184" cy="104" r="3.1"/><circle cx="193" cy="105" r="3.1"/><circle cx="188" cy="98" r="2.1" fill="#D89B3A"/></g>
+      <g opacity=".8"><circle cx="100" cy="142" r="3.6"/><circle cx="107" cy="137" r="2.9"/><circle cx="94" cy="136" r="2.9"/><circle cx="96" cy="147" r="2.8"/><circle cx="104" cy="147" r="2.8"/><circle cx="100" cy="141" r="1.9" fill="#D89B3A"/></g>
+      <g opacity=".75"><circle cx="196" cy="160" r="3.4"/><circle cx="203" cy="155" r="2.7"/><circle cx="190" cy="154" r="2.7"/><circle cx="192" cy="165" r="2.6"/><circle cx="200" cy="165" r="2.6"/><circle cx="196" cy="159" r="1.7" fill="#D89B3A"/></g>
+      <g opacity=".6"><circle cx="66" cy="60" r="3"/><circle cx="72" cy="56" r="2.4"/><circle cx="61" cy="55" r="2.4"/><circle cx="62" cy="64" r="2.3"/><circle cx="69" cy="64" r="2.3"/></g>
+    </g>
+  </svg>
+
+  <svg class="house" viewBox="0 0 520 420" fill="none">
+    <defs>
+      <linearGradient id="roofG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#33415C"/><stop offset="1" stop-color="#1B2537"/></linearGradient>
+      <linearGradient id="wallG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B2B28"/><stop offset="1" stop-color="#241a19"/></linearGradient>
+      <radialGradient id="winG" cx="50%" cy="46%" r="60%"><stop offset="0" stop-color="#FFE6AE"/><stop offset="60%" stop-color="#F4C777"/><stop offset="100%" stop-color="#C98E42"/></radialGradient>
+      <radialGradient id="lampG" cx="50%" cy="45%" r="50%"><stop offset="0" stop-color="#FFD9A0" stop-opacity=".9"/><stop offset="70%" stop-color="#E4553F" stop-opacity=".55"/><stop offset="100%" stop-color="#C0392B" stop-opacity="0"/></radialGradient>
+    </defs>
+    <path d="M120 262 L120 172 L300 96 L470 176 L470 262 Z" fill="#151f30" opacity=".75"/>
+    <path d="M40 232 C 150 196, 250 160, 300 108 C 350 156, 460 194, 560 230 L 540 258 C 440 224, 350 190, 300 142 C 248 192, 150 224, 58 258 Z" fill="url(#roofG)"/>
+    <g stroke="#4E5F7C" stroke-width="1.6" opacity=".55">
+      <path d="M96 218 C 168 196, 240 168, 300 126"/>
+      <path d="M130 214 C 196 194, 258 168, 300 138"/>
+      <path d="M300 126 C 356 164, 420 186, 496 210"/>
+      <path d="M300 138 C 352 172, 414 192, 470 212"/>
+    </g>
+    <path d="M40 232 C 150 196, 250 160, 300 108 C 350 156, 460 194, 560 230 C 460 200, 350 168, 300 124 C 248 168, 148 200, 44 236 Z" fill="#EAF3FB" opacity=".92"/>
+    <rect x="150" y="256" width="330" height="164" fill="url(#wallG)"/>
+    <rect x="196" y="288" width="118" height="104" rx="4" fill="url(#winG)"/>
+    <g stroke="#5A3B2C" stroke-width="5" opacity=".95">
+      <path d="M196 322 H314 M196 356 H314 M236 288 V392 M276 288 V392"/>
+      <rect x="192" y="284" width="126" height="112" rx="5" fill="none" stroke="#6B4A34" stroke-width="7"/>
+    </g>
+    <rect x="196" y="288" width="118" height="104" fill="#FFDDA6" opacity=".18"/>
+    <rect x="356" y="300" width="86" height="76" rx="3" fill="url(#winG)" opacity=".55"/>
+    <g stroke="#5A3B2C" stroke-width="4" opacity=".7"><path d="M356 338 H442 M399 300 V376"/></g>
+    <g transform="translate(472,250)">
+      <path d="M0 -6 V 14" stroke="#6B4A34" stroke-width="2.5"/>
+      <circle cx="0" cy="0" r="2.4" fill="#D9A45E"/>
+      <ellipse cx="0" cy="40" rx="26" ry="30" fill="#C8362E"/>
+      <ellipse cx="0" cy="40" rx="26" ry="30" fill="none" stroke="#8E2318" stroke-width="1.6"/>
+      <ellipse cx="0" cy="40" rx="10" ry="30" fill="none" stroke="#E9A33F" stroke-width="1" opacity=".5"/>
+      <ellipse cx="0" cy="40" rx="19" ry="30" fill="none" stroke="#E9A33F" stroke-width="1" opacity=".4"/>
+      <rect x="-13" y="8" width="26" height="6" rx="2" fill="#D9A45E"/>
+      <rect x="-13" y="66" width="26" height="6" rx="2" fill="#D9A45E"/>
+      <path d="M0 72 V 92" stroke="#E9A33F" stroke-width="2.4"/>
+      <circle cx="0" cy="40" r="52" fill="url(#lampG)"/>
+    </g>
+    <path d="M300 108 C 350 156, 460 194, 560 230 C 470 202, 360 168, 300 122 Z" fill="#F4FAFF" opacity=".9"/>
+  </svg>
+
+  <div class="glowband"></div>
+  <div class="snowground"></div>
+  <div class="snowground2"></div>
+</div>
+
+<canvas id="snowfall"></canvas>
+
+<main id="app">
+  <div class="topbar">
+    <a class="tb-btn" href="index.html">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+      回去
+    </a>
+    <div class="tb-title" id="tbTitle">树下有人</div>
+    <div style="width:76px"></div>
+  </div>
+
+  <header class="hero">
+    <div class="eyebrow">MERRY CHRISTMAS</div>
+    <h1 class="gold-text">来给我的圣诞树<br>挂个祝福吧</h1>
+    <div class="pill"><span class="dot"></span>树上已挂 <b id="cntAll">0</b> 份</div>
+  </header>
+
+  <div class="stage">
+    <div class="side-col left" id="sideL"></div>
+    <div class="tree-wrap">
+      <div class="tree-inner" id="treeInner"></div>
+    </div>
+    <div class="side-col right" id="sideR"></div>
+  </div>
+
+  <div class="strip" id="strip"></div>
+
+  <div class="bottom-card">
+    <div class="bc-row">
+      <div class="bc-main">
+        <div class="bc-label">树号</div>
+        <div class="bc-code" id="bcCode">HRXMAS</div>
+        <div class="bc-sub">把这一页发出去，就能往树上挂祝福</div>
+      </div>
+      <button class="mini-btn" id="shareBtn" style="flex:0 0 auto;width:auto;padding:0 14px">分享</button>
+    </div>
+    <div class="bc-actions">
+      <button class="mini-btn solid" id="openBtn">🎄 挂个祝福</button>
+    </div>
+    <div class="bc-tip">写的东西只有我能看到，挑中的才会挂出来</div>
+  </div>
+
+  <div class="footer-note">一年一次，别客气</div>
+</main>
+
+<div id="modalRoot"></div>
+<div class="toast" id="toast"></div>
+
+<script src="tree.js" defer></script>
+</body>
+</html>
