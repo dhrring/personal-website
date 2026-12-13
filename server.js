@@ -24,6 +24,36 @@ app.use(cors({
 // 文档（PPT/PDF 等）经 base64 编码后体积增大约 1/3，放宽请求体上限
 app.use(express.json({ limit: "30mb" }));
 
+// ========== 管理口令 ==========
+// 优先 ADMIN_KEY，其次 XMAS_ADMIN_KEY，都没配则用默认值
+function adminKey() {
+  return process.env.ADMIN_KEY || process.env.XMAS_ADMIN_KEY || 'Hori1224';
+}
+function keyOk(v) {
+  const k = String(v || '');
+  return !!k && k === adminKey();
+}
+
+// 北京时间字符串 YYYY-MM-DD HH:mm（不依赖 Node 的 ICU 数据）
+function beijingTime(ts) {
+  const d = new Date((ts || Date.now()) + 8 * 3600 * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) +
+         ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+}
+
+// 取真实客户端 IP：Vercel/Cloudflare 会把来源写在 x-forwarded-for 里
+function clientIp(req) {
+  const h = req.headers || {};
+  let raw = h['x-forwarded-for'] || h['x-real-ip'] || h['cf-connecting-ip'] || '';
+  if (Array.isArray(raw)) raw = raw[0];
+  let ip = String(raw).split(',')[0].trim();
+  if (!ip && req.socket && req.socket.remoteAddress) ip = req.socket.remoteAddress;
+  ip = ip.replace(/^::ffff:/i, '');
+  if (ip === '::1') ip = '127.0.0.1';
+  return ip || 'unknown';
+}
+
 // ========== 数据存储层（多频道隔离，存于私有 GitHub 仓库） ==========
 // 悄悄话数据以 JSON 文件形式存放在私有仓库 whisper-data（仅本人可见）。
 // 读取/写入走 GitHub Contents API（全量读-改-写）；并发提交导致 sha 过期时自动重试。
@@ -110,6 +140,7 @@ async function writeWhispers(channel, list, attempt = 1) {
 const GITHUB_OWNER = "dhrring";
 const GITHUB_REPO = "img-host";
 const GITHUB_BRANCH = "main";
+const CDN_PREFIX = "https://cdn.jsdelivr.net/gh/dhrring/img-host@main/";
 
 // 生成按日期分目录的文件路径
 function buildFilePath(filename) {
@@ -208,7 +239,14 @@ async function uploadToGitHub(base64Data, filename) {
   if (!process.env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN 未配置");
   const filePath = buildFilePath(filename);
   await commitFileToGitHub(filePath, base64Data);
-  return `https://cdn.jsdelivr.net/gh/${GITHUB_OWNER}/${GITHUB_REPO}@${GITHUB_BRANCH}/${filePath}`;
+  return `${CDN_PREFIX}${filePath}`;
+}
+
+// 只接受本图床的地址，避免被塞外链
+function safeImg(u) {
+  const s = String(u || '').trim();
+  if (s.length > 300) return '';
+  return s.indexOf(CDN_PREFIX) === 0 ? s : '';
 }
 
 // ========== API 接口 ==========
@@ -244,15 +282,25 @@ app.get("/api/diag", async (req, res) => {
 });
 
 // 【接口 1】获取指定频道的悄悄话
-//   GET /api/whispers?channel=mahong   （不传 channel 则为默认频道，兼容旧版）
+//   GET /api/whispers?channel=mahong        公开：不含 IP / UA
+//   GET /api/whispers?key=口令              树主：含 IP / UA / 昵称
 app.get("/api/whispers", async (req, res) => {
   const channel = req.query.channel || 'default';
   const list = await readWhispers(channel);
-  res.json(list);
+  const key = String(req.query.key || req.headers['x-admin-key'] || '');
+
+  if (key && keyOk(key)) {
+    return res.json(list);
+  }
+  res.json(list.map(w => {
+    const o = Object.assign({}, w);
+    delete o.ip;
+    delete o.ua;
+    return o;
+  }));
 });
 
-// 【接口 2】提交新悄悄话到指定频道
-//   POST /api/whispers  body 中带 channel 字段（如 "mahong"），不传则为默认频道
+// 【接口 2】提交新悄悄话到指定频道（自动记录昵称 / IP / UA / 北京时间）
 app.post("/api/whispers", async (req, res) => {
   try {
     const channel = req.body.channel || req.query.channel || 'default';
@@ -262,9 +310,11 @@ app.post("/api/whispers", async (req, res) => {
     // 不把 channel 字段存进留言数据
     delete newMsg.channel;
 
-    if (!newMsg.time) {
-      newMsg.time = new Date().toLocaleString("zh-CN");
-    }
+    newMsg.name = String(newMsg.name || '').replace(/\s+/g, ' ').trim().slice(0, 20) || '匿名朋友';
+    newMsg.ip = clientIp(req);
+    newMsg.ua = String(req.headers['user-agent'] || '').slice(0, 220);
+    newMsg.time = beijingTime(Date.now());
+
     if (!newMsg.id) {
       newMsg.id = Date.now();
     }
@@ -286,7 +336,29 @@ app.post("/api/whispers", async (req, res) => {
   }
 });
 
-// 【接口 3】通用文件上传（图片压缩后 / 文档原始 base64，后端转存到 GitHub 图床）
+// 【接口 3】删除一条悄悄话（需口令）
+app.post("/api/whispers/delete", async (req, res) => {
+  const body = req.body || {};
+  if (!keyOk(body.key)) {
+    return res.status(401).json({ success: false, error: '口令不对' });
+  }
+  try {
+    const channel = body.channel || 'default';
+    const id = String(body.id || '');
+    const list = await readWhispers(channel);
+    const next = list.filter(w => String(w.id) !== id);
+    if (next.length === list.length) {
+      return res.status(404).json({ success: false, error: '这条不在了' });
+    }
+    await writeWhispers(channel, next);
+    res.json({ success: true, total: next.length });
+  } catch (e) {
+    console.error("删除留言失败:", e);
+    res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+// 【接口 4】通用文件上传（图片压缩后 / 文档原始 base64，后端转存到 GitHub 图床）
 // 所有频道共用同一个图床，文件本身不涉及隐私隔离
 // 兼容字段：data（新，通用）或 image（旧，图片）
 app.post("/api/upload", async (req, res) => {
@@ -313,13 +385,13 @@ app.post("/api/upload", async (req, res) => {
 // 数据文件：whisper-data 仓库中的 whispers-xmas.json
 // {
 //   owner, treeNo, updatedAt,
-//   wishes: [{ id, name, text, ornament, ip, ua, time, ts, pinned, hidden, pinAt }]
+//   wishes: [{ id, name, text, ornament, ornamentUrl, image, ip, ua, time, ts, pinned, hidden, pinAt }]
 // }
 
 const XMAS_CHANNEL = 'xmas';
 const XMAS_ORNAMENTS = [
   'snowflake', 'snowman', 'santa', 'gingerbread', 'stocking', 'gift', 'bell', 'candy',
-  'holly', 'pinecone', 'cocoa', 'star', 'reindeer', 'candle', 'mitten', 'bow'
+  'holly', 'pinecone', 'cocoa', 'star', 'reindeer', 'candle', 'mitten', 'bow', 'custom'
 ];
 const XMAS_MAX_NAME = 20;
 const XMAS_MAX_TEXT = 500;
@@ -327,40 +399,15 @@ const XMAS_CAP = 3000;          // 硬上限，防止无限增长
 const XMAS_IP_WINDOW = 10 * 60 * 1000;  // 同一 IP 的统计窗口
 const XMAS_IP_QUOTA = 3;        // 窗口内同一 IP 最多挂几条
 
-// 管理口令：优先读环境变量 XMAS_ADMIN_KEY；没配则用下面的默认值
-function xmasAdminKey() {
-  return process.env.XMAS_ADMIN_KEY || 'Hori1224';
-}
-
-// 北京时间字符串 YYYY-MM-DD HH:mm（不依赖 Node 的 ICU 数据）
-function beijingTime(ts) {
-  const d = new Date(ts + 8 * 3600 * 1000);
-  const p = n => String(n).padStart(2, '0');
-  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) +
-         ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
-}
-
-// 取真实客户端 IP：Vercel/Cloudflare 会把来源写在 x-forwarded-for 里
-function clientIp(req) {
-  const h = req.headers || {};
-  let raw = h['x-forwarded-for'] || h['x-real-ip'] || h['cf-connecting-ip'] || '';
-  if (Array.isArray(raw)) raw = raw[0];
-  let ip = String(raw).split(',')[0].trim();
-  if (!ip && req.socket && req.socket.remoteAddress) ip = req.socket.remoteAddress;
-  ip = ip.replace(/^::ffff:/i, '');
-  if (ip === '::1') ip = '127.0.0.1';
-  return ip || 'unknown';
-}
-
 function emptyXmas() {
-  return { owner: '丁浩睿', treeNo: 'HRXMAS', updatedAt: null, wishes: [] };
+  return { owner: '食堂打烊', treeNo: 'HRXMAS', updatedAt: null, wishes: [] };
 }
 
 async function readXmas() {
   const { list, sha } = await readDataFile(XMAS_CHANNEL);
   const data = (list && typeof list === 'object' && !Array.isArray(list)) ? list : emptyXmas();
   if (!Array.isArray(data.wishes)) data.wishes = [];
-  if (!data.owner) data.owner = '丁浩睿';
+  if (!data.owner) data.owner = '食堂打烊';
   if (!data.treeNo) data.treeNo = 'HRXMAS';
   return { data, sha };
 }
@@ -383,7 +430,7 @@ async function mutateXmas(mutator, attempt = 1) {
   return { data, blocked: null };
 }
 
-// 【接口 4】公开读取圣诞树：只给挂件清单 + 树主挑中公开的那几条正文
+// 【接口 5】公开读取圣诞树：只给挂件清单 + 树主挑中公开的那几条正文
 app.get("/api/xmas", async (req, res) => {
   try {
     const { data } = await readXmas();
@@ -394,10 +441,17 @@ app.get("/api/xmas", async (req, res) => {
     const pinned = visible
       .filter(w => w.pinned)
       .sort((a, b) => (b.pinAt || b.ts || 0) - (a.pinAt || a.ts || 0))
-      .map(w => ({ id: w.id, name: w.name, text: w.text, ornament: w.ornament, time: w.time }));
+      .map(w => ({
+        id: w.id, name: w.name, text: w.text,
+        ornament: w.ornament, ornamentUrl: w.ornamentUrl || null,
+        image: w.image || null, time: w.time
+      }));
 
-    // 其余只给"挂了什么、谁挂的"，不带正文
-    const hang = visible.map(w => ({ id: w.id, name: w.name, ornament: w.ornament, pinned: !!w.pinned }));
+    // 其余只给"挂了什么、谁挂的"，不带正文，也不带附图
+    const hang = visible.map(w => ({
+      id: w.id, name: w.name, ornament: w.ornament,
+      ornamentUrl: w.ornamentUrl || null, pinned: !!w.pinned
+    }));
 
     res.json({
       ok: true,
@@ -414,16 +468,21 @@ app.get("/api/xmas", async (req, res) => {
   }
 });
 
-// 【接口 5】提交一条祝福：只进不出，自动记录 IP / UA / 时间，默认不公开
+// 【接口 6】提交一条祝福：只进不出，自动记录 IP / UA / 时间，默认不公开
+// 可带一张附图（image）与自定义礼物封面（ornament=custom + ornamentUrl）
 app.post("/api/xmas", async (req, res) => {
   try {
     const body = req.body || {};
     const name = String(body.name || '').replace(/\s+/g, ' ').trim().slice(0, XMAS_MAX_NAME);
     const text = String(body.text || '').trim().slice(0, XMAS_MAX_TEXT);
     let ornament = String(body.ornament || 'snowflake');
-    if (XMAS_ORNAMENTS.indexOf(ornament) === -1) ornament = 'snowflake';
+    const ornamentUrl = safeImg(body.ornamentUrl);
+    const image = safeImg(body.image);
 
-    if (!text) return res.status(400).json({ ok: false, error: '总得写句话吧' });
+    if (XMAS_ORNAMENTS.indexOf(ornament) === -1) ornament = 'snowflake';
+    if (ornament === 'custom' && !ornamentUrl) ornament = 'snowflake';
+
+    if (!text && !image) return res.status(400).json({ ok: false, error: '总得写句话吧' });
 
     const ip = clientIp(req);
     const now = Date.now();
@@ -438,6 +497,8 @@ app.post("/api/xmas", async (req, res) => {
         name: name || '匿名朋友',
         text: text,
         ornament: ornament,
+        ornamentUrl: ornament === 'custom' ? ornamentUrl : null,
+        image: image || null,
         ip: ip,
         ua: String(req.headers['user-agent'] || '').slice(0, 220),
         time: beijingTime(now),
@@ -461,11 +522,11 @@ app.post("/api/xmas", async (req, res) => {
   }
 });
 
-// 【接口 6】树主后台：凭口令查看全部（含 IP）/ 置顶 / 取消置顶 / 隐藏 / 恢复 / 删除
+// 【接口 7】树主后台：凭口令查看全部（含 IP）/ 置顶 / 取消置顶 / 隐藏 / 恢复 / 删除
 app.post("/api/xmas/admin", async (req, res) => {
   const body = req.body || {};
   const key = String(body.key || req.headers['x-xmas-key'] || '');
-  if (!key || key !== xmasAdminKey()) {
+  if (!keyOk(key)) {
     return res.status(401).json({ ok: false, error: '口令不对' });
   }
 
