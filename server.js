@@ -249,6 +249,36 @@ function safeImg(u) {
   return s.indexOf(CDN_PREFIX) === 0 ? s : '';
 }
 
+// jsDelivr 会对 .docx/.pptx/.pdf 等文档返回 403，图片正常。
+// 图片继续走 CDN；文档统一换成本站同源代理 /api/file，这样不管用哪个域名打开后台都能下。
+const IMG_EXT = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.ico'];
+
+// 把图床地址还原成仓库内的相对路径
+function cdnRelative(u) {
+  const s = String(u || '').trim();
+  if (s.indexOf(CDN_PREFIX) === 0) return s.slice(CDN_PREFIX.length);
+  const m = s.match(/^https?:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/(.+)$/i);
+  return m ? m[1] : '';
+}
+
+// 文档地址 → 站内代理地址；图片或非本图床地址原样返回
+function docProxyUrl(u) {
+  const p = cdnRelative(u);
+  if (!p) return u;
+  const ext = path.extname(p.split('?')[0]).toLowerCase();
+  if (IMG_EXT.indexOf(ext) !== -1) return u;
+  return `/api/file?p=${encodeURIComponent(p)}`;
+}
+
+// 复制一条留言，只替换其中的文档地址（图片不动）
+function proxifyFiles(w) {
+  const o = Object.assign({}, w);
+  if (Array.isArray(o.files)) {
+    o.files = o.files.map(f => Object.assign({}, f, { url: docProxyUrl(f && f.url) }));
+  }
+  return o;
+}
+
 // ========== API 接口 ==========
 
 // 【诊断】检查存储（私有 GitHub 仓库）与出站网络状态
@@ -290,13 +320,13 @@ app.get("/api/whispers", async (req, res) => {
   const key = String(req.query.key || req.headers['x-admin-key'] || '');
 
   if (key && keyOk(key)) {
-    return res.json(list);
+    return res.json(list.map(proxifyFiles));
   }
   res.json(list.map(w => {
     const o = Object.assign({}, w);
     delete o.ip;
     delete o.ua;
-    return o;
+    return proxifyFiles(o);
   }));
 });
 
@@ -375,6 +405,55 @@ app.post("/api/upload", async (req, res) => {
   } catch (e) {
     console.error("上传文件失败:", e);
     res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+// 【接口 4-2】文档同源下载代理
+// jsDelivr 对 .docx/.pptx 等文档直接返回 403（图片没事），这里从图床仓库取原始字节回传给浏览器。
+// 路径限定在 yyyy/mm/dd/文件名，避免被拿来当任意代理。
+app.get("/api/file", async (req, res) => {
+  try {
+    const p = String(req.query.p || '').replace(/^\/+/, '');
+    if (!/^\d{4}\/\d{2}\/\d{2}\/[A-Za-z0-9._-]+$/.test(p)) {
+      return res.status(400).json({ success: false, error: '路径不合法' });
+    }
+    const api = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${p}?ref=${GITHUB_BRANCH}`;
+    const token = process.env.GITHUB_TOKEN;
+    const r = await fetch(api, {
+      headers: {
+        'Accept': 'application/vnd.github.raw',
+        'User-Agent': 'personal-website',
+        ...(token ? { 'Authorization': `token ${token}` } : {})
+      }
+    });
+    if (!r.ok) {
+      console.error('文档代理失败:', r.status, p);
+      return res.status(502).json({ success: false, error: `取文件失败 (${r.status})` });
+    }
+    const buf = Buffer.from(await r.arrayBuffer());
+    const ext = path.extname(p).toLowerCase();
+    const name = path.basename(p);
+    const TYPES = {
+      '.pdf': 'application/pdf',
+      '.doc': 'application/msword',
+      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      '.ppt': 'application/vnd.ms-powerpoint',
+      '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      '.xls': 'application/vnd.ms-excel',
+      '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      '.csv': 'text/csv; charset=utf-8',
+      '.txt': 'text/plain; charset=utf-8',
+      '.zip': 'application/zip'
+    };
+    res.setHeader('Content-Type', TYPES[ext] || 'application/octet-stream');
+    res.setHeader('Content-Length', String(buf.length));
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.send(buf);
+  } catch (e) {
+    console.error('文档代理异常:', e);
+    res.status(500).json({ success: false, error: '文档代理失败' });
   }
 });
 
