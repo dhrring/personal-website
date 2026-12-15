@@ -7,6 +7,7 @@
 var API = '';
 var MAX_MSG = 500;
 var MAX_NAME = 20;
+var MAX_ORN_NAME = 12;
 var MAX_CARDS = 6;
 var HOOK_LIMIT = 14;
 
@@ -40,7 +41,7 @@ function ornFace(w){
   return orn(w && w.ornament).svg;
 }
 function ornLabel(w){
-  if (w && w.ornament === 'custom' && w.ornamentUrl) return '自带的礼物';
+  if (w && w.ornament === 'custom') return (w.ornamentName || '自定义礼物');
   return orn(w && w.ornament).name;
 }
 
@@ -237,7 +238,7 @@ function hookPos(i){
 })();
 
 /* ---------------- 状态 ---------------- */
-var STATE = { treeNo:'HRXMAS', total:0, pinned:[], hang:[] };
+var STATE = { treeNo:'Dininghallrests', total:0, pinned:[], hang:[] };
 var treeInner = document.getElementById('treeInner');
 var sideL = document.getElementById('sideL');
 var sideR = document.getElementById('sideR');
@@ -414,26 +415,39 @@ function openSheet(){
     '<div class="modal sheet-modal" id="mdl"><div class="modal-card"><div class="sheet" id="sheet">' +
       '<div class="sheet-grip"></div>' +
       '<h2 class="sheet-title">挂一份祝福上去</h2>' +
-      '<p class="sheet-desc">写完只有我能看到。被挑中的，才会出现在这棵树上。</p>' +
 
-      '<div class="ff"><input class="in" id="inpName" maxlength="' + MAX_NAME + '" placeholder=" " autocomplete="off"><label for="inpName">昵称</label></div>' +
+      '<div class="ff"><input class="in" id="inpName" maxlength="' + MAX_NAME + '" placeholder=" " autocomplete="off"><label for="inpName">你的昵称</label></div>' +
 
-      '<div class="field-label" style="margin-top:2px">礼物</div>' +
+      '<div class="field-label">礼物</div>' +
       '<div class="orn-picker" id="ornPicker"></div>' +
 
-      '<div class="up-row" style="margin-top:4px">' +
+      '<button class="custom-entry" id="customEntry" type="button">' +
+        '<span class="ce-ico" id="ceIco">＋</span>' +
+        '<span class="ce-txt" id="ceTxt">自定义礼物</span>' +
+        '<span class="ce-arrow">▾</span>' +
+      '</button>' +
+
+      '<div class="custom-box" id="customBox">' +
+        '<div class="ff"><input class="in" id="inpOrnName" maxlength="' + MAX_ORN_NAME + '" placeholder=" " autocomplete="off"><label for="inpOrnName">礼物名</label></div>' +
         '<label class="up-btn" id="coverBtn">＋ 礼物封面<input type="file" id="coverInput" accept="image/*" hidden></label>' +
-        '<label class="up-btn" id="shotBtn">＋ 附图<input type="file" id="shotInput" accept="image/*" hidden></label>' +
+        '<div class="up-prev" id="coverPrev" style="margin-top:10px"></div>' +
       '</div>' +
-      '<div class="up-prev" id="upPrev"></div>' +
 
       '<div class="ff"><textarea class="in" id="inpText" maxlength="' + MAX_MSG + '" placeholder=" "></textarea><label for="inpText">想说的话</label></div>' +
       '<div class="counter"><span id="cntTxt">0</span>/' + MAX_MSG + '</div>' +
 
-      '<button class="btn btn-primary" id="sendBtn">挂到树上</button>' +
+      '<label class="up-btn" id="shotBtn">＋ 附图<input type="file" id="shotInput" accept="image/*" hidden></label>' +
+      '<div class="up-prev" id="shotPrev" style="margin-top:10px"></div>' +
+
+      '<button class="btn btn-primary" id="sendBtn" style="margin-top:16px">挂到树上</button>' +
     '</div></div></div>';
 
   var picker = document.getElementById('ornPicker');
+  var entry = document.getElementById('customEntry');
+  var box = document.getElementById('customBox');
+  var ceIco = document.getElementById('ceIco');
+  var ceTxt = document.getElementById('ceTxt');
+  var inpOrnName = document.getElementById('inpOrnName');
   var picked = 'snowflake';
   var coverUrl = '';
   var shotUrl = '';
@@ -445,35 +459,60 @@ function openSheet(){
       b.type = 'button';
       b.className = 'orn-pick' + (k === picked ? ' on' : '');
       b.innerHTML = '<span class="disc">' + ORNAMENTS[k].svg + '</span><span>' + ORNAMENTS[k].name + '</span>';
-      b.addEventListener('click', function(){ picked = k; refreshPicker(); });
+      b.addEventListener('click', function(){ picked = k; refreshAll(); });
       picker.appendChild(b);
     });
-    if (coverUrl){
-      var c = document.createElement('button');
-      c.type = 'button';
-      c.className = 'orn-pick mine' + (picked === 'custom' ? ' on' : '');
-      c.innerHTML = '<span class="disc"><img src="' + esc(coverUrl) + '" alt=""></span><span>我的图</span>';
-      c.addEventListener('click', function(){ picked = 'custom'; refreshPicker(); });
-      picker.appendChild(c);
-    }
   }
 
-  function refreshPrev(){
-    var box = document.getElementById('upPrev');
-    box.innerHTML = '';
-    function add(url, tag, onDrop){
-      var d = document.createElement('div');
-      d.className = 'pv';
-      d.innerHTML = '<img src="' + esc(url) + '" alt=""><button type="button">×</button>';
-      d.querySelector('button').addEventListener('click', onDrop);
-      d.title = tag;
-      box.appendChild(d);
-    }
-    if (coverUrl) add(coverUrl, '礼物封面', function(){ coverUrl = ''; if (picked === 'custom') picked = 'snowflake'; refreshPicker(); refreshPrev(); });
-    if (shotUrl) add(shotUrl, '附图', function(){ shotUrl = ''; refreshPrev(); });
+  function refreshCustom(){
+    var on = picked === 'custom';
+    entry.classList.toggle('on', on);
+    box.classList.toggle('open', on);
+    ceIco.innerHTML = coverUrl ? '<img src="' + esc(coverUrl) + '" alt="">' : '＋';
+    ceTxt.textContent = inpOrnName.value.trim() || '自定义礼物';
+
+    var b = document.getElementById('coverPrev');
+    b.innerHTML = '';
+    if (!coverUrl) return;
+    var d = document.createElement('div');
+    d.className = 'pv';
+    d.innerHTML = '<img src="' + esc(coverUrl) + '" alt=""><button type="button">×</button>';
+    d.title = '礼物封面';
+    d.querySelector('button').addEventListener('click', function(){
+      coverUrl = '';
+      refreshCustom();
+    });
+    b.appendChild(d);
   }
 
-  refreshPicker();
+  function refreshShot(){
+    var b = document.getElementById('shotPrev');
+    b.innerHTML = '';
+    if (!shotUrl) return;
+    var d = document.createElement('div');
+    d.className = 'pv';
+    d.innerHTML = '<img src="' + esc(shotUrl) + '" alt=""><button type="button">×</button>';
+    d.title = '附图';
+    d.querySelector('button').addEventListener('click', function(){
+      shotUrl = '';
+      refreshShot();
+    });
+    b.appendChild(d);
+  }
+
+  function refreshAll(){
+    refreshPicker();
+    refreshCustom();
+  }
+
+  entry.addEventListener('click', function(){
+    picked = (picked === 'custom') ? 'snowflake' : 'custom';
+    refreshAll();
+  });
+
+  inpOrnName.addEventListener('input', function(){
+    ceTxt.textContent = inpOrnName.value.trim() || '自定义礼物';
+  });
 
   function wireUpload(inputId, btnId, maxW, q, onDone){
     var input = document.getElementById(inputId);
@@ -501,12 +540,11 @@ function openSheet(){
   wireUpload('coverInput', 'coverBtn', 360, 0.82, function(url){
     coverUrl = url;
     picked = 'custom';
-    refreshPicker();
-    refreshPrev();
+    refreshAll();
   });
   wireUpload('shotInput', 'shotBtn', 760, 0.72, function(url){
     shotUrl = url;
-    refreshPrev();
+    refreshShot();
   });
 
   var inpText = document.getElementById('inpText');
@@ -514,14 +552,22 @@ function openSheet(){
   inpText.addEventListener('input', function(){ cntTxt.textContent = inpText.value.length; });
 
   document.getElementById('sendBtn').addEventListener('click', function(){
-    submitWish(this, picked, coverUrl, shotUrl);
+    submitWish(this, picked, coverUrl, shotUrl, inpOrnName.value.trim());
   });
 
+  refreshAll();
+  refreshShot();
+
   bindClose();
-  setTimeout(function(){ try{ inpText.focus(); }catch(e){} }, 420);
+  setTimeout(function(){ try{ inpNameFocus(); }catch(e){} }, 420);
+  function inpNameFocus(){
+    var n = document.getElementById('inpName');
+    if (n) n.focus();
+  }
 }
 
-function submitWish(btn, ornament, ornamentUrl, image){
+function submitWish(btn, ornament, ornamentUrl, image, ornamentName){
+
   var nameEl = document.getElementById('inpName');
   var textEl = document.getElementById('inpText');
   if (!textEl) return;
@@ -539,6 +585,7 @@ function submitWish(btn, ornament, ornamentUrl, image){
       text: text,
       ornament: ornament,
       ornamentUrl: ornament === 'custom' ? ornamentUrl : '',
+      ornamentName: ornament === 'custom' ? (ornamentName || '') : '',
       image: image || ''
     })
   }).then(function(r){
@@ -560,7 +607,7 @@ function showDone(){
     '<div class="done-box">' +
       '<div class="done-badge"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#E9B45F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>' +
       '<h2>挂上去啦</h2>' +
-      '<p>你写的东西只有我能看到。<br>要是被挑中，它会挂在这棵树上。</p>' +
+      '<p>收到了。</p>' +
       '<button class="btn btn-primary" id="againBtn">再挂一条</button>' +
       '<button class="btn btn-ghost modal-close" id="cls">关上</button>' +
     '</div>';
@@ -571,8 +618,6 @@ function showDone(){
 
 /* ---------------- 数据 ---------------- */
 function applyState(){
-  document.getElementById('cntAll').textContent = STATE.total || 0;
-  document.getElementById('bcCode').textContent = STATE.treeNo || 'HRXMAS';
   renderTree();
   renderPinned();
 }
@@ -593,21 +638,6 @@ function load(){
 
 /* ---------------- 绑定 ---------------- */
 document.getElementById('openBtn').addEventListener('click', openSheet);
-
-document.getElementById('shareBtn').addEventListener('click', function(){
-  var url = location.origin + location.pathname;
-  if (navigator.share){
-    navigator.share({ title:'挂个祝福吧', text:'写完只有我能看见', url: url }).catch(function(){});
-    return;
-  }
-  if (navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(url)
-      .then(function(){ toast('链接复制好了'); })
-      .catch(function(){ toast(url); });
-  } else {
-    toast(url);
-  }
-});
 
 document.addEventListener('keydown', function(e){
   if (e.key === 'Escape') closeModal();
